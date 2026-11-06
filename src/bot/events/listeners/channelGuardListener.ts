@@ -1,5 +1,7 @@
 import { PermissionFlagsBits, type Message } from "discord.js";
 import type { ChannelGuardSettings } from "../../../core/types.js";
+import type { ChannelGuardRepository } from "../../../data/types.js";
+import { syncCucumberPanel } from "./channelGuardPanel.js";
 import { resolvePurgeSeconds } from "../../../features/channelGuard.js";
 
 // Authority over people: staff stays exempt even if the whitelist was never set.
@@ -16,7 +18,8 @@ const banInFlight = new Set<string>();
 
 export async function handleChannelGuard(
   message: Message,
-  config: ChannelGuardSettings
+  config: ChannelGuardSettings,
+  repository: ChannelGuardRepository
 ): Promise<void> {
   if (!config.enabled || !config.channelId || !message.guild) return;
   if (message.channelId !== config.channelId) return;
@@ -72,6 +75,10 @@ export async function handleChannelGuard(
   if (banInFlight.has(key)) return;
   banInFlight.add(key);
 
+  const cucumberEaterName = message.member?.displayName ?? message.author.username;
+  // The panel counts bans, so it only moves when one went through.
+  let banned = false;
+
   try {
     try {
       if (message.deletable) {
@@ -86,10 +93,23 @@ export async function handleChannelGuard(
         reason: "Spam",
         deleteMessageSeconds: resolvePurgeSeconds(config.deleteMessageSeconds),
       });
+      banned = true;
     } catch (err) {
       console.error(`[channelGuard] ${context}: failed to ban user:`, err);
     }
   } finally {
     banInFlight.delete(key);
   }
+
+  if (!banned) return;
+
+  try {
+    await repository.recordCatch(message.guild.id, cucumberEaterName, Date.now());
+  } catch (err) {
+    console.error("[channelGuardListener] Failed to record catch:", err);
+  }
+
+  await syncCucumberPanel(message.channel, message.guild.id, repository).catch((err) => {
+    console.error("[channelGuardListener] Failed to sync panel:", err);
+  });
 }
