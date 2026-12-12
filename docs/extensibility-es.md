@@ -53,7 +53,10 @@ import { createPollCommand } from "./poll/index.js"; // <- agregar aquí
 
 // --- Command catalog: add new commands here only ---
 [
-  createConfigCommand(deps.settingsManager),
+  createConfigCommand({
+    settingsManager: deps.settingsManager,
+    channelGuardRepository: deps.dataLayer.channelGuardRepository,
+  }),
   createRankCommand({ memeRepository: deps.dataLayer.memeRepository }),
   createPollCommand(deps.settingsManager), // <- agregar aquí
 ].forEach((cmd) => commands.set(cmd.name, cmd));
@@ -162,6 +165,21 @@ client.on(Events.GuildMemberAdd, async (member) => {
 
 `discordBot.ts` nunca se modifica.
 
+**Dónde va lo que se muestra.** `src/features/` guarda la lógica que no depende de Discord:
+decidir qué mensajes borrar, preparar el texto de cada página del ranking o la línea del
+último baneado en el panel. Nada de lo que hay ahí importa `discord.js`, así que se puede
+probar sin un bot conectado.
+
+Lo que sí habla con Discord (armar un embed, añadir botones, construir un mensaje con
+Components V2, publicarlo o editarlo) vive en `src/bot/`. Si solo lo usa un comando o un
+listener, se queda a su lado, como el ranking de `/rank meme`. Si lo usan varios, pasa a
+`src/bot/views/`, para que ninguno tenga que importar de la carpeta de otro. Es el caso del
+panel del canal vigilado, que publican o actualizan el subcomando `/config`, el listener del
+ban, la limpieza y el arranque del bot.
+
+El trabajo periódico, como la limpieza del canal vigilado, también vive en `src/bot/`, junto a
+su característica por ahora; cuando aparezca un segundo, los dos pasan a su propia carpeta.
+
 ---
 
 ## Módulo base 4 — Capa de datos
@@ -265,8 +283,10 @@ el punto de arranque nunca nombra una implementación concreta.
 |---|---|
 | `Send Messages` | Respuestas del chat con IA |
 | `Add Reactions` | Módulo meme — auto-react |
-| `Manage Messages` | Módulo meme — modo solo-media |
+| `Manage Messages` | Módulo meme — modo solo-media; channel guard — borrar mensajes viejos |
 | `Manage Roles` | Meme reward — asignar un rol cuando se alcance la meta. |
+| `Ban Members` | Channel guard — banear a quien escriba en el canal trampa. |
+| `Read Message History` | Channel guard — encontrar el panel existente para editarlo en vez de duplicarlo; leer el historial para borrar mensajes de más de 24 h. |
 | `applications.commands` | Registro de slash commands |
 
 > [!WARNING]

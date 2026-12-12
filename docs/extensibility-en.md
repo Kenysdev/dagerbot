@@ -53,7 +53,10 @@ import { createPollCommand } from "./poll/index.js"; // <- add here
 
 // --- Command catalog: add new commands here only ---
 [
-  createConfigCommand(deps.settingsManager),
+  createConfigCommand({
+    settingsManager: deps.settingsManager,
+    channelGuardRepository: deps.dataLayer.channelGuardRepository,
+  }),
   createRankCommand({ memeRepository: deps.dataLayer.memeRepository }),
   createPollCommand(deps.settingsManager), // <- add here
 ].forEach((cmd) => commands.set(cmd.name, cmd));
@@ -161,6 +164,21 @@ client.on(Events.GuildMemberAdd, async (member) => {
 
 `discordBot.ts` is never modified.
 
+**Where displayed things go.** `src/features/` holds the logic that does not depend on
+Discord: deciding which messages to delete, preparing the text of each ranking page or the
+panel's line about the latest ban. Nothing in there imports `discord.js`, so it can be tested
+without a connected bot.
+
+Whatever talks to Discord (building an embed, adding buttons, putting together a Components V2
+message, sending or editing it) lives in `src/bot/`. If only one command or listener uses it,
+it stays next to that file, like the `/rank meme` ranking. If several use it, it moves to
+`src/bot/views/`, so none of them has to import from another's folder. That is the case of the
+channel guard panel, which the `/config` subcommand, the ban listener, the cleanup and the
+bot's startup all post or update.
+
+Periodic work, like the channel guard cleanup, also lives under `src/bot/` next to its feature
+for now; when a second one appears, both move to their own folder.
+
 ---
 
 ## Core 4 — Data Layer
@@ -263,8 +281,10 @@ the entry point never names a concrete implementation.
 |---|---|
 | `Send Messages` | AI chat responses |
 | `Add Reactions` | Meme module — auto-react |
-| `Manage Messages` | Meme module — media-only mode |
+| `Manage Messages` | Meme module — media-only mode; channel guard — delete stale messages |
 | `Manage Roles` | Meme reward — assign role when goal is reached |
+| `Ban Members` | Channel guard — ban anyone who writes in the trap channel |
+| `Read Message History` | Channel guard — find the existing panel to edit instead of duplicating it; scan history for messages older than 24h |
 | `applications.commands` | Slash command registration |
 
 > [!WARNING]
