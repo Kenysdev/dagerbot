@@ -10,6 +10,8 @@ type RawRow = {
   last_cucumber_eater_name: string;
   last_cucumber_eater_at: number;
   ban_count: number;
+  last_channel_cleared_at: number;
+  last_channel_cleared_count: number;
 };
 
 function rowToRecord(row: RawRow): ChannelGuardRecord {
@@ -19,6 +21,8 @@ function rowToRecord(row: RawRow): ChannelGuardRecord {
     lastCucumberEaterName: row.last_cucumber_eater_name,
     lastCucumberEaterAt: row.last_cucumber_eater_at,
     banCount: row.ban_count,
+    lastChannelClearedAt: row.last_channel_cleared_at,
+    lastChannelClearedCount: row.last_channel_cleared_count,
   };
 }
 
@@ -28,11 +32,13 @@ function rowToRecord(row: RawRow): ChannelGuardRecord {
 // row per guild keyed by text.
 const CREATE_TABLE = `
   CREATE TABLE IF NOT EXISTS ${TABLE} (
-    guild_id                  TEXT    NOT NULL PRIMARY KEY,
-    panel_message_id          TEXT    NOT NULL DEFAULT '',
-    last_cucumber_eater_name  TEXT    NOT NULL DEFAULT '',
-    last_cucumber_eater_at    INTEGER NOT NULL DEFAULT 0 CHECK (last_cucumber_eater_at >= 0),
-    ban_count                 INTEGER NOT NULL DEFAULT 0 CHECK (ban_count >= 0)
+    guild_id                   TEXT    NOT NULL PRIMARY KEY,
+    panel_message_id           TEXT    NOT NULL DEFAULT '',
+    last_cucumber_eater_name   TEXT    NOT NULL DEFAULT '',
+    last_cucumber_eater_at     INTEGER NOT NULL DEFAULT 0 CHECK (last_cucumber_eater_at >= 0),
+    ban_count                  INTEGER NOT NULL DEFAULT 0 CHECK (ban_count >= 0),
+    last_channel_cleared_at    INTEGER NOT NULL DEFAULT 0 CHECK (last_channel_cleared_at >= 0),
+    last_channel_cleared_count INTEGER NOT NULL DEFAULT 0 CHECK (last_channel_cleared_count >= 0)
   ) STRICT, WITHOUT ROWID
 `;
 
@@ -64,6 +70,14 @@ export function createChannelGuardRepository(
       panel_message_id = excluded.panel_message_id
   `);
 
+  const markClearedStmt = db.prepare<[string, number, number]>(`
+    INSERT INTO ${TABLE} (guild_id, last_channel_cleared_at, last_channel_cleared_count)
+    VALUES (?, ?, ?)
+    ON CONFLICT (guild_id) DO UPDATE SET
+      last_channel_cleared_at    = excluded.last_channel_cleared_at,
+      last_channel_cleared_count = excluded.last_channel_cleared_count
+  `);
+
   return {
     get: async (guildId) => {
       const row = getStmt.get(guildId);
@@ -76,6 +90,10 @@ export function createChannelGuardRepository(
 
     savePanelMessageId: async (guildId, messageId) => {
       savePanelStmt.run(guildId, messageId);
+    },
+
+    markChannelCleared: async (guildId, at, count) => {
+      markClearedStmt.run(guildId, at, count);
     },
   };
 }
