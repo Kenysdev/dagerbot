@@ -79,11 +79,11 @@ export function memeNoticeAction(
 }
 
 export function formatOneMemePerMessageNotice(userId: string): string {
-  return `🥒 De a uno, <@${userId}>, que esto no es una bolsa de pepinos. Mandá un meme por mensaje.`;
+  return `🖼️ One meme per message, <@${userId}>. Post them one at a time.`;
 }
 
 export function formatMemeCooldownNotice(userId: string, readyAt: number): string {
-  return `🥒 Pará la mano, <@${userId}>, que te vas a atragantar con tanto pepino. El próximo meme lo mandás <t:${Math.floor(readyAt / 1000)}:R>.`;
+  return `⏳ Easy there, <@${userId}>! You can post your next meme <t:${Math.floor(readyAt / 1000)}:R>.`;
 }
 
 export type PermissionCheckContext = {

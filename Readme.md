@@ -9,7 +9,7 @@ que quiere desde Discord, sin tocar el código ni reiniciar el bot.
 | Característica | Qué hace | Comando |
 |---|---|---|
 | **Chat** | Conversa con un modelo de OpenAI recordando el hilo por usuario y canal. Responde en DM, si lo mencionas, si usas el prefijo o si respondes a uno de sus mensajes. | — |
-| **Memes** | Reacciona automáticamente a las imágenes y vídeos de un canal, y opcionalmente borra lo que no sea media. | `/config meme` |
+| **Memes** | Reacciona automáticamente a las imágenes y vídeos de un canal, opcionalmente borra lo que no sea media y puede imponer una espera entre memes por persona. | `/config meme` |
 | **Recompensa** | Otorga un rol al alcanzar una cantidad de memes publicados. | `/config meme-reward` |
 | **Ranking** | Top de usuarios por memes, navegable por páginas. | `/rank meme` |
 | **Canal trampa** | Banea a quien escriba en un canal señuelo; los roles exentos pueden chatear ahí y la moderación queda exenta por permisos. Publica un panel con el contador de baneos y el último baneado, borra lo que tenga más de 24 h y pide confirmación al encenderlo o moverlo de canal. | `/config channel-guard` |
