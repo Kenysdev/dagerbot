@@ -24,7 +24,7 @@ que quiere desde Discord, sin tocar el código ni reiniciar el bot.
 **Permisos:** `Send Messages` · `Add Reactions` · `Manage Messages` · `Manage Roles`.
 El canal trampa necesita además `Ban Members` en el servidor, y `View Channel`,
 `Manage Messages` y `Read Message History` en el canal; `/config channel-guard` lo verifica
-y se niega a armar la trampa si falta alguno. Para su panel, `Embed Links`.
+y se niega a armar la trampa si falta alguno.
 
 **Intent privilegiado: `Message Content`.** Hay que activarlo en el Portal de
 Desarrolladores. Sin él, Discord entrega vacíos el contenido y los adjuntos de los mensajes
