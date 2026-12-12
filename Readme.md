@@ -12,7 +12,7 @@ que quiere desde Discord, sin tocar el código ni reiniciar el bot.
 | **Memes** | Reacciona automáticamente a las imágenes y vídeos de un canal, y opcionalmente borra lo que no sea media. | `/config meme` |
 | **Recompensa** | Otorga un rol al alcanzar una cantidad de memes publicados. | `/config meme-reward` |
 | **Ranking** | Top de usuarios por memes, navegable por páginas. | `/rank meme` |
-| **Canal trampa** | Banea a quien escriba en un canal señuelo. La moderación queda exenta por permisos. | `/config channel-guard` |
+| **Canal trampa** | Banea a quien escriba en un canal señuelo; los roles exentos pueden chatear ahí y la moderación queda exenta por permisos. Publica un panel con el contador de baneos y el último baneado, borra lo que tenga más de 24 h y pide confirmación al encenderlo o moverlo de canal. | `/config channel-guard` |
 
 `/config show` muestra el estado de todo. Los `/config` exigen el permiso indicado en
 `CONFIG_PERMISSION` (`Administrator` por defecto).
@@ -22,9 +22,9 @@ que quiere desde Discord, sin tocar el código ni reiniciar el bot.
 **Scopes:** `bot` · `applications.commands`
 
 **Permisos:** `Send Messages` · `Add Reactions` · `Manage Messages` · `Manage Roles`.
-El canal trampa necesita además `Ban Members` en el servidor y `View Channel` +
-`Manage Messages` en el canal; `/config channel-guard` lo verifica y se niega a armar la
-trampa si falta alguno.
+El canal trampa necesita además `Ban Members` en el servidor, y `View Channel`,
+`Manage Messages` y `Read Message History` en el canal; `/config channel-guard` lo verifica
+y se niega a armar la trampa si falta alguno. Para su panel, `Embed Links`.
 
 **Intent privilegiado: `Message Content`.** Hay que activarlo en el Portal de
 Desarrolladores. Sin él, Discord entrega vacíos el contenido y los adjuntos de los mensajes
@@ -104,13 +104,14 @@ Puedes combinar `--global` y `--guild`. Sin argumentos, imprime la ayuda y no ha
 ```
 src/
   main.ts       arranque: lee el entorno, monta las dependencias y las cablea
-  bot/          adaptador de Discord: cliente, comandos slash, eventos y listeners
+  bot/          adaptador de Discord: cliente, comandos slash, eventos, listeners y vistas
   features/     la lógica de cada característica, sin depender de Discord
   data/         capa de datos: proveedores, repositorios y sus contratos
   config/       entorno del proceso y configuración de cada servidor
   core/         lo compartido que no pertenece a ninguna capa
   infra/        adaptadores con el mundo fuera del proceso
-  scripts/      comandos de mantenimiento que se publican con el bot
+  scripts/      comandos de mantenimiento y autopruebas que se publican con el bot
+assets/         imágenes que usa el bot, con su fuente en SVG
 docs/           guías de extensibilidad y de despliegue
 data/bot.db     base de datos SQLite, creada al arrancar
 ```
