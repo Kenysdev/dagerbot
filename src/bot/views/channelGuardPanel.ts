@@ -8,11 +8,15 @@ import {
 } from "discord.js";
 import type { ChannelGuardRecord, ChannelGuardRepository } from "../../data/types.js";
 import {
+  CHANNEL_GUARD_RETENTION_MS,
   formatLastChannelClear,
   formatMostRecentCucumberEater,
 } from "../../features/channelGuard.js";
 
-const THUMBNAIL_URL = "https://media.discordapp.net/attachments/399455020900417546/1568383332113195008/zd50j5b.png?ex=6aef9e4d&is=6aee4ccd&hm=edbe59ec44526025ec62e722b2e7f905609e38938e9e66cc69a4515df5d7c737&=&format=webp&quality=lossless";
+// Pinned to the commit that added the image, so no branch rename or cleanup can
+// break it. A new image means a new commit and a new URL.
+const THUMBNAIL_URL =
+  "https://raw.githubusercontent.com/Kenysdev/dagerbot/e70fe0d8daeda77f91cec3d7bd05fea97dabc4c0/assets/channel-guard.png";
 
 const UNKNOWN_MESSAGE = 10008;
 
@@ -61,19 +65,18 @@ export function buildCucumberPanelPayload(
               {
                 type: ComponentType.TextDisplay,
                 content: [
-                  "## NO MANDES MENSAJE EN ESTE CANAL",
+                  "## Don't post in this channel",
                   "",
-                  "Este canal es para gente que quiera pepinos.",
-                  "Los roles exentos pueden escribir acá; sus mensajes se borran solos a las 24 horas.",
-                  "Todo aquel que envíe mensaje en este canal será baneado automaticamente y metido un pepino por el oscuro.",
-                  "Excepto las honradas personas que ya tienen un pepino en el ojete",
-                  "**Último en recibir un pepinazo:**",
-                  formatMostRecentCucumberEater(cucumberEater),
-                  "**Reset mensajes de personas con pepino en el culo:** " +
-                    formatLastChannelClear(
-                      record?.lastChannelClearedAt,
-                      record?.lastChannelClearedCount
-                    ),
+                  "This channel is a trap for spam bots: anyone who posts here is banned automatically.",
+                  `Members with an exempt role can chat here, and their messages are cleared after ${
+                    CHANNEL_GUARD_RETENTION_MS / (60 * 60 * 1000)
+                  } hours.`,
+                  "",
+                  `**Last one caught:** ${formatMostRecentCucumberEater(cucumberEater)}`,
+                  `**Last cleanup:** ${formatLastChannelClear(
+                    record?.lastChannelClearedAt,
+                    record?.lastChannelClearedCount
+                  )}`,
                 ].join("\n"),
               },
             ],
@@ -89,8 +92,8 @@ export function buildCucumberPanelPayload(
                 type: ComponentType.Button,
                 style: ButtonStyle.Secondary,
                 customId: "channel-guard-bans",
-                label: `Pepinazos: ${record?.banCount ?? 0}`,
-                emoji: { name: "🥒" },
+                label: `Caught: ${record?.banCount ?? 0}`,
+                emoji: { name: "🪤" },
                 disabled: true,
               },
             ],

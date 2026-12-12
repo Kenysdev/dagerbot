@@ -51,10 +51,10 @@ assert.deepEqual(
 assert.equal(BULK_DELETE_MAX_AGE_MS, 13 * DAY);
 
 const stamp = `<t:${Math.floor(NOW / 1000)}:R>`;
-assert.equal(formatLastChannelClear(0, 0), "Todavía no.");
-assert.equal(formatLastChannelClear(undefined, undefined), "Todavía no.");
-assert.equal(formatLastChannelClear(NOW, 1), `${stamp} (1 mensaje)`);
-assert.equal(formatLastChannelClear(NOW, 7), `${stamp} (7 mensajes)`);
+assert.equal(formatLastChannelClear(0, 0), "Not yet.");
+assert.equal(formatLastChannelClear(undefined, undefined), "Not yet.");
+assert.equal(formatLastChannelClear(NOW, 1), `${stamp} (1 message)`);
+assert.equal(formatLastChannelClear(NOW, 7), `${stamp} (7 messages)`);
 
 // Note: must walk past exempt messages and stop at the start of the channel.
 const BASE_ID = 10_000_000_000_000_000n;

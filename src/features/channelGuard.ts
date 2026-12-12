@@ -149,7 +149,7 @@ export function sanitizeCucumberEaterName(name: string): string {
 }
 
 export function formatMostRecentCucumberEater(eater: CucumberEater | null): string {
-  if (!eater) return "Nadie recibio hasta ahora.";
+  if (!eater) return "Nobody yet.";
   const seconds = Math.floor(eater.caughtAt / 1000);
   return `\`${sanitizeCucumberEaterName(eater.name)}\` <t:${seconds}:R>`;
 }
@@ -158,8 +158,8 @@ export function formatLastChannelClear(
   at: number | undefined,
   count: number | undefined
 ): string {
-  if (!at) return "Todavía no.";
-  const messages = count === 1 ? "1 mensaje" : `${count ?? 0} mensajes`;
+  if (!at) return "Not yet.";
+  const messages = count === 1 ? "1 message" : `${count ?? 0} messages`;
   return `<t:${Math.floor(at / 1000)}:R> (${messages})`;
 }
 
