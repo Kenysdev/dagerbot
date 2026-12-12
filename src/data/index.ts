@@ -15,6 +15,7 @@ import { createSqliteProvider } from "./providers/sqlite.js";
 import { createSettingsRepository } from "./repositories/sqliteSettingsRepository.js";
 import { createMemeRepository } from "./repositories/sqliteMemeRepository.js";
 import { createMemorySessionRepository } from "./repositories/memorySessionRepository.js";
+import { createChannelGuardRepository } from "./repositories/sqliteChannelGuardRepository.js";
 
 export type DataLayer = {
   settingsRepository: SettingsRepository;
@@ -33,6 +34,7 @@ export async function createDataLayer(): Promise<DataLayer> {
     settingsRepository: createSettingsRepository(provider),
     memeRepository: createMemeRepository(provider),
     sessionRepository: createMemorySessionRepository(),
+    channelGuardRepository: createChannelGuardRepository(provider),
     // newRepository: createNewRepository(provider), <- next feature
   };
 }
