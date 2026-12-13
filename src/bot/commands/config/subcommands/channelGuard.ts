@@ -1,16 +1,37 @@
 import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ChannelType,
+  ComponentType,
   MessageFlags,
   PermissionFlagsBits,
+  SnowflakeUtil,
   type ChatInputCommandInteraction,
   type SlashCommandBuilder,
 } from "discord.js";
-import type { SettingsManager } from "../../../../core/types.js";
+import type { ChannelGuardSettings, SettingsManager } from "../../../../core/types.js";
+import type { ChannelGuardRepository } from "../../../../data/types.js";
+import {
+  activateCucumberPanel,
+  retireCucumberPanel,
+  syncCucumberPanel,
+} from "../../../views/channelGuardPanel.js";
 import {
   MAX_PURGE_SECONDS,
+  armingChange,
+  formatArmingButtonLabel,
+  formatArmingConfirmation,
   formatChannelGuardSettings,
   parseRoleTokens,
+  type ArmingChange,
 } from "../../../../features/channelGuard.js";
+
+// One click is all it takes, and a long wait lets the settings change underneath.
+const CONFIRM_TIMEOUT_MS = 60 * 1000;
+
+const ARM_BUTTON_ID = "channel-guard-arm";
+const CANCEL_BUTTON_ID = "channel-guard-cancel";
 
 type SubcommandMap = Map<
   string,
@@ -37,23 +58,85 @@ async function validateChannelGuardPermissions(
     if (!botMember.permissionsIn(channelId).has(PermissionFlagsBits.ManageMessages)) {
       errors.push("❌ The bot cannot delete messages in the trap channel.");
     }
+    if (!botMember.permissionsIn(channelId).has(PermissionFlagsBits.ReadMessageHistory)) {
+      errors.push("❌ The bot cannot read the trap channel's history, so it cannot clear old messages.");
+    }
   }
 
   return errors.length > 0 ? errors.join("\n") : null;
 }
 
+async function confirmArming(
+  interaction: ChatInputCommandInteraction,
+  guard: ChannelGuardSettings,
+  change: ArmingChange
+): Promise<boolean> {
+  const channel = await interaction.guild?.channels
+    .fetch(guard.channelId)
+    .catch(() => null);
+  const lastMessageId = channel?.isTextBased() ? channel.lastMessageId : null;
+
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(ARM_BUTTON_ID)
+      .setLabel(formatArmingButtonLabel(change, channel?.name ?? "channel"))
+      .setStyle(ButtonStyle.Danger),
+    new ButtonBuilder()
+      .setCustomId(CANCEL_BUTTON_ID)
+      .setLabel("Cancel")
+      .setStyle(ButtonStyle.Secondary)
+  );
+
+  const prompt = await interaction.editReply({
+    content: formatArmingConfirmation(
+      guard,
+      change,
+      lastMessageId ? SnowflakeUtil.timestampFrom(lastMessageId) : null
+    ),
+    components: [row],
+    // The exempt roles are named so the admin can check them, not to notify them.
+    allowedMentions: { parse: [] },
+  });
+
+  const press = await prompt
+    .awaitMessageComponent({
+      componentType: ComponentType.Button,
+      filter: (i) => i.user.id === interaction.user.id,
+      time: CONFIRM_TIMEOUT_MS,
+    })
+    .catch(() => null);
+
+  if (!press) {
+    await interaction.editReply({
+      content: "⌛ No answer in time. Nothing was changed.",
+      components: [],
+    });
+    return false;
+  }
+
+  if (press.customId !== ARM_BUTTON_ID) {
+    await press.update({ content: "Cancelled. Nothing was changed.", components: [] });
+    return false;
+  }
+
+  // Without the buttons a second click cannot land on a prompt nobody listens to.
+  await press.update({ components: [] });
+  return true;
+}
+
 export function channelGuardSubcommand(
   builder: SlashCommandBuilder,
-  handlers: SubcommandMap
+  handlers: SubcommandMap,
+  channelGuardRepository: ChannelGuardRepository
 ): void {
   builder.addSubcommand((sub) =>
     sub
       .setName("channel-guard")
-      .setDescription("Trap channel — everyone who posts there is banned")
+      .setDescription("Exempt roles chat here; everyone else who posts is banned")
       .addChannelOption((opt) =>
         opt
           .setName("channel")
-          .setDescription("Trap channel: must be unused, everyone who posts there is banned")
+          .setDescription("Channel to watch: exempt roles may chat, everyone else is banned")
           .setRequired(false)
           .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
       )
@@ -106,6 +189,11 @@ export function channelGuardSubcommand(
 
   handlers.set("channel-guard", async (interaction, settingsManager) => {
     if (!interaction.guildId) return;
+    const guildId = interaction.guildId;
+
+    // Saving, checking permissions and syncing the panel can pass Discord's
+    // three seconds, and past them the interaction can no longer be answered.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const channel = interaction.options.getChannel("channel");
     const statusStr = interaction.options.getString("status");
@@ -119,7 +207,8 @@ export function channelGuardSubcommand(
     const rawRolesStr = interaction.options.getString("ignored-roles");
     const purgeSeconds = interaction.options.getInteger("purge-seconds");
 
-    const current = await settingsManager.getSettings(interaction.guildId);
+    const current = await settingsManager.getSettings(guildId);
+    const previousChannelId = current.channelGuard.channelId;
     let updatedGuard = { ...current.channelGuard };
     let hasChanges = false;
     const changes: string[] = [];
@@ -162,10 +251,7 @@ export function channelGuardSubcommand(
 
     // All or nothing: a whitelist applied halfway leaves people unprotected in silence.
     if (rejected.length > 0) {
-      await interaction.reply({
-        content: [...new Set(rejected)].join("\n"),
-        flags: MessageFlags.Ephemeral,
-      });
+      await interaction.editReply({ content: [...new Set(rejected)].join("\n") });
       return;
     }
 
@@ -190,12 +276,11 @@ export function channelGuardSubcommand(
     }
 
     if (!hasChanges && changes.length === 0) {
-      await interaction.reply({
+      await interaction.editReply({
         content: [
-          "🛡️ **channel-guard** — trap channel: everyone who posts there is banned",
+          "🛡️ **channel-guard** — exempt roles chat here; everyone else who posts is banned",
           ...formatChannelGuardSettings(updatedGuard),
         ].join("\n"),
-        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -207,10 +292,7 @@ export function channelGuardSubcommand(
         updatedGuard.channelId
       );
       if (permissionError) {
-        await interaction.reply({
-          content: permissionError,
-          flags: MessageFlags.Ephemeral,
-        });
+        await interaction.editReply({ content: permissionError });
         return;
       }
     }
@@ -219,11 +301,61 @@ export function channelGuardSubcommand(
       warnings.push("⚠️ No trap channel configured. The guard does nothing until you set one.");
     }
 
+    let base = current;
+    const change = armingChange(current.channelGuard, updatedGuard);
+    if (change) {
+      if (!(await confirmArming(interaction, updatedGuard, change))) return;
+
+      // Saving the snapshot read before the prompt would undo whatever another
+      // admin changed while it waited.
+      base = await settingsManager.getSettings(guildId);
+      if (JSON.stringify(base.channelGuard) !== JSON.stringify(current.channelGuard)) {
+        await interaction.editReply({
+          content: "⚠️ The channel guard settings changed while waiting. Nothing was saved; run the command again.",
+        });
+        return;
+      }
+    }
+
     if (hasChanges) {
-      await settingsManager.saveSettings(interaction.guildId, {
-        ...current,
+      await settingsManager.saveSettings(guildId, {
+        ...base,
         channelGuard: updatedGuard,
       });
+
+      const guild = interaction.guild;
+      if (guild) {
+        try {
+          // Drop the old sign when the guard moves or turns off.
+          if (previousChannelId !== updatedGuard.channelId || !updatedGuard.enabled) {
+            await retireCucumberPanel(guild, previousChannelId, channelGuardRepository);
+          }
+
+          if (updatedGuard.enabled) {
+            // Clear the retirement block before the panel is allowed back.
+            activateCucumberPanel(guildId, updatedGuard.channelId);
+
+            if (updatedGuard.channelId) {
+              const target = await guild.channels
+                .fetch(updatedGuard.channelId)
+                .catch(() => null);
+              if (!target?.isTextBased() || !target.isSendable()) {
+                changes.push("⚠️ Panel not posted: the channel could not be accessed.");
+              } else {
+                await syncCucumberPanel(target, guildId, channelGuardRepository);
+              }
+            }
+          }
+        } catch (err) {
+          console.error("[channelGuard] Failed to sync panel:", err);
+          changes.push(
+            "⚠️ Settings saved, but the panel could not be updated. Check the bot's channel permissions."
+          );
+        } finally {
+          // A failed retire must not leave the guarded channel blocked.
+          if (updatedGuard.enabled) activateCucumberPanel(guildId, updatedGuard.channelId);
+        }
+      }
     }
 
     const lines = [
@@ -231,9 +363,6 @@ export function channelGuardSubcommand(
     ];
     if (warnings.length > 0) lines.push("", ...warnings);
 
-    await interaction.reply({
-      content: lines.join("\n"),
-      flags: MessageFlags.Ephemeral,
-    });
+    await interaction.editReply({ content: lines.join("\n") });
   });
 }

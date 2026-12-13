@@ -17,6 +17,7 @@
     "src/data/providers/mongo.ts",
     "src/data/repositories/mongoMemeRepository.ts",
     "src/data/repositories/mongoSettingsRepository.ts",
-    "src/data/repositories/mongoSessionRepository.ts"
+    "src/data/repositories/mongoSessionRepository.ts",
+    "src/data/repositories/mongoChannelGuardRepository.ts"
   ]
 }

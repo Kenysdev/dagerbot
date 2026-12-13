@@ -5,6 +5,8 @@ import type { ChatService } from "../../features/chat.js";
 import { handleMeme, handleMemeReward } from "./listeners/memeListener.js";
 import { handleChatAi } from "./listeners/chatAiListener.js";
 import { handleChannelGuard } from "./listeners/channelGuardListener.js";
+import { startChannelGuardCleanup } from "./listeners/channelGuardCleanup.js";
+import { syncCucumberPanel } from "../views/channelGuardPanel.js";
 
 export function registerEventDispatcher(
   client: Client,
@@ -21,10 +23,10 @@ export function registerEventDispatcher(
     if (message.author.bot) return;
 
     if (message.guildId) {
-      // Without a catch here the rejection is unhandled — this listener is
-      // async and its promise goes nowhere — and the process dies on the first
-      // message after the database drops. Guild features go quiet; chat, which
-      // does not need the database, keeps working.
+      // Without a catch, a failed read aborts the whole listener. discord.js
+      // turns the rejection into an error event, so the bot stays up, but
+      // nothing below runs, chat included. With it, only the guild features
+      // that need these settings are skipped.
       const settings = await settingsManager
         .getSettings(message.guildId)
         .catch((err) => {
@@ -36,17 +38,24 @@ export function registerEventDispatcher(
         });
 
       if (settings) {
-        await handleChannelGuard(message, settings.channelGuard).catch((err) => {
+        await handleChannelGuard(
+          message,
+          settings.channelGuard,
+          dataLayer.channelGuardRepository
+        ).catch((err) => {
           console.error("[channelGuardFeature] Error:", err);
         });
 
-        await handleMeme(message, settings.meme).catch((err) => {
+        const memeStands = await handleMeme(message, settings.meme).catch((err) => {
           console.error("[memeFeature] Error:", err);
+          return true;
         });
 
-        await handleMemeReward(message, settings.memeReward, settings.meme, dataLayer.memeRepository).catch((err) => {
-          console.error("[memeRewardFeature] Error:", err);
-        });
+        if (memeStands) {
+          await handleMemeReward(message, settings.memeReward, settings.meme, dataLayer.memeRepository).catch((err) => {
+            console.error("[memeRewardFeature] Error:", err);
+          });
+        }
       }
     }
 
@@ -60,6 +69,37 @@ export function registerEventDispatcher(
     // await handle<NameFeature>(message, deps).catch((err) => {
     //   console.error("[<name>Feature] Error:", err);
     // });
+  });
+
+  // Re-post panels missing after an upgrade, and refresh surviving ones on boot.
+  client.once(Events.ClientReady, async () => {
+    for (const guild of client.guilds.cache.values()) {
+      try {
+        const settings = await settingsManager.getSettings(guild.id);
+        const { enabled, channelId } = settings.channelGuard;
+        if (!enabled || !channelId) continue;
+
+        const channel = await guild.channels.fetch(channelId).catch(() => null);
+        if (!channel?.isTextBased() || !channel.isSendable()) continue;
+
+        await syncCucumberPanel(
+          channel,
+          guild.id,
+          dataLayer.channelGuardRepository
+        );
+      } catch (err) {
+        console.error(
+          `[channelGuardFeature] Failed to sync panel for guild ${guild.id}:`,
+          err
+        );
+      }
+    }
+
+    await startChannelGuardCleanup(
+      client,
+      settingsManager,
+      dataLayer.channelGuardRepository
+    );
   });
 
   // --- Other events
