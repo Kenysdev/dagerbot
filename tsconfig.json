@@ -16,6 +16,7 @@
   "exclude": [
     "src/data/providers/sqlite.ts",
     "src/data/repositories/sqliteMemeRepository.ts",
-    "src/data/repositories/sqliteSettingsRepository.ts"
+    "src/data/repositories/sqliteSettingsRepository.ts",
+    "src/data/repositories/sqliteChannelGuardRepository.ts"
   ]
 }

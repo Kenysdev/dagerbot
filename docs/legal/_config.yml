@@ -1,0 +1,4 @@
+# GitHub Pages settings for the legal pages. They apply once Pages publishes this folder.
+theme: jekyll-theme-midnight
+title: "[Bot name]"
+description: Privacy policy and terms of service
