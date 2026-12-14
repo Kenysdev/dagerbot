@@ -3,20 +3,18 @@ import fs from "fs";
 import path from "path";
 import type { DbProvider } from "../types.js";
 
-const DB_PATH = path.resolve(process.cwd(), "data/bot.db");
-
-function ensureDataDir(): void {
-  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-}
-
 export type SqliteProvider = DbProvider & {
   db: Database.Database;
 };
 
-export function createSqliteProvider(): SqliteProvider {
-  ensureDataDir();
+// The path is a parameter so a test can hand over a throwaway file and never
+// open the bot's own database.
+export function createSqliteProvider(
+  dbPath = path.resolve(process.cwd(), "data/bot.db")
+): SqliteProvider {
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
-  const db = new Database(DB_PATH);
+  const db = new Database(dbPath);
   // Only the journal mode: better-sqlite3 already defaults busy_timeout to 5000 ms.
   db.pragma("journal_mode = WAL");
 
