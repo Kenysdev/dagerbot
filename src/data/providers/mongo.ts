@@ -34,5 +34,9 @@ export function createMongoProvider(uri = readMongoUri()): MongoProvider {
       await connection.asPromise();
       console.log("[mongo] Connected.");
     },
+
+    close: async () => {
+      await connection.close();
+    },
   };
 }

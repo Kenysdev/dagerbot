@@ -210,6 +210,7 @@ following the same pattern as `sqliteSettingsRepository.ts`.
 export type DataLayer = {
   settingsRepository: SettingsRepository;
   welcomeRepository: WelcomeRepository; // <- add here
+  close: () => Promise<void>;
 };
 
 export async function createDataLayer(): Promise<DataLayer> {
@@ -218,6 +219,7 @@ export async function createDataLayer(): Promise<DataLayer> {
   return {
     settingsRepository: createSettingsRepository(provider),
     welcomeRepository: createWelcomeRepository(provider), // <- add here
+    close: () => provider.close(),
   };
 }
 ```

@@ -23,6 +23,7 @@ export type DataLayer = {
   sessionRepository: SessionRepository;
   channelGuardRepository: ChannelGuardRepository;
   // newRepository: NewRepository; <- next feature
+  close: () => Promise<void>;
 };
 
 export async function createDataLayer(): Promise<DataLayer> {
@@ -36,5 +37,6 @@ export async function createDataLayer(): Promise<DataLayer> {
     sessionRepository: createMemorySessionRepository(),
     channelGuardRepository: createChannelGuardRepository(provider),
     // newRepository: createNewRepository(provider), <- next feature
+    close: () => provider.close(),
   };
 }

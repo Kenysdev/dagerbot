@@ -25,6 +25,12 @@ export function createSqliteProvider(
       console.log("[sqlite] Initialized.");
     },
 
+    // Closing the last connection checkpoints the WAL into the database file and
+    // removes it, so bot.db on its own holds everything.
+    close: async () => {
+      db.close();
+    },
+
     db,
   };
 }
