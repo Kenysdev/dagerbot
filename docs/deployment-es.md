@@ -1,6 +1,6 @@
 # Guía de despliegue
 
-Referencia de variables de entorno, puesta en producción y el endpoint de salud.
+Referencia de variables de entorno, puesta en producción, parada y el endpoint de salud.
 Para el Readme queda lo que hace el bot; aquí vive el detalle de operación.
 
 ---
@@ -75,6 +75,45 @@ node dist/main.js
   volumen o desplegar la rama del proveedor Mongo.
 - **En local:** `pnpm dev` ejecuta el TypeScript directamente. `pnpm start` corre el
   compilado, así que necesita un `pnpm build` previo.
+
+---
+
+## Parada y reinicio
+
+Al recibir `SIGTERM` o `SIGINT`, el bot cierra en orden lo que abrió: la conexión con
+Discord, el endpoint de salud si está activo y la base de datos. En SQLite, cerrar vuelca el
+WAL en `bot.db` y lo borra, así que el fichero queda completo por sí solo. Cada paso tiene
+2 s y el conjunto 5 s; pasado ese tope el proceso sale igual.
+
+- **La señal tiene que llegar a node.** Arrancar con `node dist/main.js`: con `pnpm start`
+  la señal se queda en pnpm, que sale sin avisar a node. En Docker, `CMD ["node",
+  "dist/main.js"]` en forma exec; en forma shell, `sh` tampoco la reenvía. `nixpacks.toml`
+  ya fija el arranque con node.
+- **Si la plataforma mata antes**, todo queda como sin este cierre: SQLite y Mongo aguantan
+  un corte, y SQLite recupera el WAL al volver a abrir.
+
+Margen que da cada plataforma entre la señal y la muerte forzada (`SIGKILL`):
+
+> [!WARNING]
+> Como la tabla de más abajo, describe condiciones de terceros y **envejece**. Verificada en
+> **diciembre de 2026**.
+
+| Plataforma | Señal | Margen por defecto | Cómo ampliarlo |
+|---|---|---|---|
+| **Railway** | `SIGTERM` | **0 s**: mata en el acto | Variable de servicio `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=5` |
+| **Render** | `SIGTERM` | 30 s | `maxShutdownDelaySeconds`; con disco no se cambia |
+| **Fly.io** | `SIGINT` | 5 s | `kill_timeout` en `fly.toml` |
+| **Heroku** | `SIGTERM`, a veces repetido | 30 s | No se cambia |
+| **Docker / Compose** | `SIGTERM` | 10 s | `--stop-timeout` / `stop_grace_period` |
+| **Kubernetes** | `SIGTERM` | 30 s | `terminationGracePeriodSeconds` |
+| **systemd** | `SIGTERM` | 90 s | `TimeoutStopSec` |
+| **pm2** | `SIGINT` | 1,6 s | `kill_timeout`, en milisegundos (5000 basta) |
+
+> [!NOTE]
+> En Render, cada despliegue mantiene la instancia vieja unos 60 s junto a la nueva, también
+> en los workers: durante ese rato hay **dos bots conectados**, y un mensaje puede recibir
+> dos respuestas o contar dos veces. Con un disco montado, que es lo que necesita SQLite, no
+> hay solape.
 
 ---
 

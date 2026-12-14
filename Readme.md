@@ -62,7 +62,7 @@ Para producción —compilar, desplegar y el endpoint de salud— ve a la
 
 | Guía | Qué cubre |
 |---|---|
-| **[Despliegue](docs/deployment-es.md)** | Referencia completa de variables de entorno, puesta en producción y el endpoint de salud opcional. |
+| **[Despliegue](docs/deployment-es.md)** | Referencia completa de variables de entorno, puesta en producción, parada y el endpoint de salud opcional. |
 | **[Extensibilidad](docs/extensibility-es.md)** | Cómo agregar una característica sin tocar el núcleo: comandos, eventos, configuración y capa de datos. |
 | **[Legal](docs/legal/index.md)** | Plantillas de la política de privacidad y los términos de servicio, que Discord pide para verificar la app. Quien despliega el bot las completa con los datos de su instancia. |
 
