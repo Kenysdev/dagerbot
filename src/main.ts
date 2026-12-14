@@ -6,6 +6,7 @@ import { startHealthServer } from "./infra/healthServer";
 import { startDiscordBot } from "./bot/discordBot";
 import { createDataLayer } from "./data/index.js";
 import { createSettingsManager } from "./config/settingsManager.js";
+import { logUnhandledRejections } from "./core/unhandledRejections.js";
 
 async function main() {
   const config = loadConfig();
@@ -33,6 +34,8 @@ async function main() {
 
   await startDiscordBot({ chatService, settingsManager, dataLayer });
 }
+
+logUnhandledRejections();
 
 main().catch((err) => {
   console.error(err);
