@@ -7,6 +7,7 @@ import type { ChatMessage } from "../core/types.js";
 export type DbProvider = {
   name: "sqlite" | "mongo";
   initialize: () => Promise<void>;
+  close: () => Promise<void>;
 };
 
 export type SettingsRepository = {

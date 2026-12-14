@@ -3,3 +3,8 @@ nixPkgs = ["python3", "gcc", "gnumake"]
 
 [phases.install]
 cmds = ["pnpm install --frozen-lockfile"]
+
+# Straight to node: pnpm exits on SIGTERM without passing it on, so the bot
+# would never get to close cleanly.
+[start]
+cmd = "node dist/main.js"

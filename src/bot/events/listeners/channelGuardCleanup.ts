@@ -65,6 +65,10 @@ async function sweepGuardedChannels(
   repository: ChannelGuardRepository
 ): Promise<void> {
   for (const guild of client.guilds.cache.values()) {
+    // Shutdown destroys the client and its token; every call left in the
+    // sweep would only fail and log.
+    if (!client.isReady()) return;
+
     try {
       const settings = await settingsManager.getSettings(guild.id);
       const { enabled, channelId } = settings.channelGuard;

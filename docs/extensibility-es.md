@@ -211,6 +211,7 @@ siguiendo el mismo patrón que `sqliteSettingsRepository.ts`.
 export type DataLayer = {
   settingsRepository: SettingsRepository;
   welcomeRepository: WelcomeRepository; // <- agregar aquí
+  close: () => Promise<void>;
 };
 
 export async function createDataLayer(): Promise<DataLayer> {
@@ -219,6 +220,7 @@ export async function createDataLayer(): Promise<DataLayer> {
   return {
     settingsRepository: createSettingsRepository(provider),
     welcomeRepository: createWelcomeRepository(provider), // <- agregar aquí
+    close: () => provider.close(),
   };
 }
 ```
