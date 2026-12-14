@@ -7,11 +7,13 @@ import { startDiscordBot } from "./bot/discordBot";
 import { createDataLayer } from "./data/index.js";
 import { createSettingsManager } from "./config/settingsManager.js";
 import { logUnhandledRejections } from "./core/unhandledRejections.js";
+import { handleShutdownSignals } from "./core/gracefulShutdown.js";
 
 async function main() {
   const config = loadConfig();
 
   const dataLayer = await createDataLayer();
+  onShutdown({ name: "database", close: dataLayer.close });
   const settingsManager = await createSettingsManager(dataLayer.settingsRepository);
 
   const apiKey = process.env.OPENAI_API_KEY;
@@ -29,13 +31,19 @@ async function main() {
   }
 
   if (config.port !== null) {
-    startHealthServer(config.port);
+    const server = startHealthServer(config.port);
+    onShutdown({
+      name: "health server",
+      close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    });
   }
 
-  await startDiscordBot({ chatService, settingsManager, dataLayer });
+  const client = await startDiscordBot({ chatService, settingsManager, dataLayer });
+  if (client) onShutdown({ name: "Discord client", close: () => client.destroy() });
 }
 
 logUnhandledRejections();
+const onShutdown = handleShutdownSignals();
 
 main().catch((err) => {
   console.error(err);
